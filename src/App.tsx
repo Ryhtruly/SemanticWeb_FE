@@ -1,11 +1,6 @@
 import Ask from "./pages/Ask";
+import "./App.css";
 
 export default function App() {
-  return (
-    <div className="container">
-      <div className="card">
-        <Ask />
-      </div>
-    </div>
-  );
+  return <Ask />;
 }
