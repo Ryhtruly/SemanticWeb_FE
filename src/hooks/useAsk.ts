@@ -180,33 +180,104 @@ async function interpretAndQuery(
   }
 
   // ======== TRIPS ========
-  if (/(^| )(trip|chuyen|hanh trinh)( |$)/.test(S)) {
-    const m = S.match(/(?:^| )(?:trip|chuyen|hanh trinh)\s+(?:tu)\s+(.+?)\s+(?:den|to|->)\s+(.+?)(?:\s+(?:ngay|date)\s+(\d{4}-\d{2}-\d{2}))?$/);
-    if (!m) throw new Error('Thiếu điểm đi/đến. Ví dụ: trip từ Bến Thành đến Suối Tiên ngày 2025-09-14');
-    const fromName = m[1].trim();
-    const toName = m[2].trim();
-    const date = m[3] || parseVietnameseDateWord(S) || todayISO();
 
-    if (typeof (tripsApi as any).search === "function") {
+  if (/(^| )(trip|chuyen|hanh trinh)( |$)/.test(S)) {
+
+    // (A) Danh sách trip
+    if (/\b(danh sach|tat ca|list)\b.*\b(trip|chuyen|hanh trinh)\b|^trips?$/i.test(S)) {
       return {
-        explain: `Gọi /trips/search?fromStation=${fromName}&toStation=${toName}&date=${date}`,
-        data: await (tripsApi as any).search(fromName, toName, date),
+        explain: "Gọi /trips",
+        data: await (tripsApi as any).list(),
       };
     }
-    const fromISO = `${date}T00:00:00`;
-    const toISO = `${date}T23:59:59`;
-    return {
-      explain: `Gọi /trips/by-time?from=${fromISO}&to=${toISO} (fallback vì chưa có /trips/search)`,
-      data: (await tripsApi.byTime(fromISO, toISO)) as any,
-    };
+
+    // (B) Trip theo tuyến (line)
+    {
+      const lc = extractLineCode(S); // L1, L2...
+      if (lc && /\b(trip|chuyen|hanh trinh)\b.*\b(cua|thuoc|by)\b.*\b(tuyen|line)\b/i.test(S)) {
+        return {
+          explain: `Gọi /trips/by-line/${lc}`,
+          data: await (tripsApi as any).byLine(lc),
+        };
+      }
+    }
+
+    // (C) Trip theo khoảng giờ trong 1 ngày
+    {
+      const mRange = S.match(/(trip|chuyen|hanh trinh).*?(trong khoang|from)\s*(\d{1,2}:\d{2})\s*(?:–|-|to)\s*(\d{1,2}:\d{2})(?:.*?(?:ngay|date)\s*(\d{4}-\d{2}-\d{2}))?/i);
+      if (mRange) {
+        const hhmm1 = mRange[3], hhmm2 = mRange[4];
+        const dateR = mRange[5] || parseVietnameseDateWord(S) || todayISO();
+        const pad = (t: string) => (t.length === 4 ? `0${t}` : t);
+        const [h1, mm1] = pad(hhmm1).split(":"), [h2, mm2] = pad(hhmm2).split(":");
+        const fromISO = `${dateR}T${h1}:${mm1}:00`, toISO = `${dateR}T${h2}:${mm2}:00`;
+        return {
+          explain: `Gọi /trips/by-time?from=${fromISO}&to=${toISO}`,
+          data: await (tripsApi as any).byTime(fromISO, toISO),
+        };
+      }
+    }
+
+    // (D) Trip từ A đến B (ưu tiên bắt từ RAW để giữ dấu), fallback S
+
+    {
+      // 1) Ưu tiên bắt trên raw (giữ dấu)
+      const mRaw =
+        (raw || "").match(
+          /(?:^|\s)(?:trip|chuyến|hành trình)\s+(?:từ|tu)\s+(.+?)\s+(?:đến|den|to|->)\s+(.+?)(?=\s+(?:ngày|ngay|date)\s*\d{4}-\d{2}-\d{2}|$)/i
+        );
+
+      // 2) Fallback: bắt trên S (không dấu)
+      const mNorm =
+        mRaw ||
+        S.match(
+          /(?:^|\s)(?:trip|chuyen|hanh trinh)\s+(?:tu)\s+(.+?)\s+(?:den|to|->)\s+(.+?)(?=\s+(?:ngay|date)\s*\d{4}-\d{2}-\d{2}|$)/i
+        );
+
+      if (!mNorm) {
+        throw new Error('Thiếu điểm đi/đến. Ví dụ: trip từ Bến Thành đến Suối Tiên ngày 2025-09-14');
+      }
+
+      // Nếu có match từ raw thì lấy chuỗi có dấu; không thì dùng S
+      const fromName = (mRaw ? mRaw[1] : mNorm[1]).trim();
+      const toName   = (mRaw ? mRaw[2] : mNorm[2]).trim();
+
+      // Lấy date: ưu tiên cụm ngày nếu có, rồi mới parse từ câu, rồi mới hôm nay
+      const dateTokenRaw  = (mRaw  && mRaw[3])  || null;
+      const dateTokenNorm = (!mRaw && mNorm[3]) || null;
+      const dateFT = dateTokenRaw || dateTokenNorm || parseVietnameseDateWord(S) || todayISO();
+
+      if (typeof (tripsApi as any).search === "function") {
+        return {
+          explain: `Gọi /trips/search?fromStation=${fromName}&toStation=${toName}&date=${dateFT}`,
+          data: await (tripsApi as any).search(fromName, toName, dateFT),
+        };
+      }
+
+      // fallback: cả ngày đó
+      const fromISO = `${dateFT}T00:00:00`;
+      const toISO   = `${dateFT}T23:59:59`;
+      return {
+        explain: `Gọi /trips/by-time?from=${fromISO}&to=${toISO} (fallback vì chưa có /trips/search)`,
+        data: await (tripsApi as any).byTime(fromISO, toISO),
+      };
+    }
+
+
   }
 
+  // (E) Đầu-cuối theo mã trip (để sau hoặc trước đều được)
   {
     const tcode = extractTripCode(raw || "");
     if (tcode && /(dau.*cuoi|start.*end)/.test(S)) {
-      return { explain: `Gọi /trips/${tcode}/start-end`, data: (await tripsApi.startEnd(tcode)) as any };
+      return {
+        explain: `Gọi /trips/${tcode}/start-end`,
+        data: await (tripsApi as any).startEnd(tcode),
+      };
     }
   }
+
+
 
   // ======== TICKETS ========
   if (/(doanh thu|summary|sales).*(\d{4}-\d{2}-\d{2}).*(den|to)\s*(\d{4}-\d{2}-\d{2})/.test(S)) {
