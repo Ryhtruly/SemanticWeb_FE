@@ -1,4 +1,3 @@
-// src/utils/text.ts
 export function stripAccents(s: string) {
   return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
@@ -42,13 +41,11 @@ export function extractDateRange(raw: string): { from?: string; to?: string } {
   return {};
 }
 
-// L1/L2/L3 …
 export function extractLineCode(s: string): string | null {
   const m = s.match(/\b(l|line|tuyen)\s*[_ ]?(\d+)\b/i);
   return m ? `L${m[2]}` : null;
 }
 
-// TRIP-0700 …
 export function extractTripCode(raw: string): string | null {
   const m = raw.match(/\bTRIP-\d{3,4}\b/i);
   return m ? m[0].toUpperCase() : null;
@@ -64,7 +61,14 @@ export function toLocalNaiveISO(dt: string) {
   } catch { return dt; }
 }
 
-export type Station = { id?: string; code?: string; label?: string; name?: string };
+// ✅ ĐÃ SỬA: Thêm lineCode vào đây để hết lỗi bên useAsk.ts
+export type Station = { 
+  id?: string; 
+  code?: string; 
+  label?: string; 
+  name?: string;
+  lineCode?: string; 
+};
 
 export function buildStationIndex(list: Station[]) {
   const m = new Map<string, Station>();

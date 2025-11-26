@@ -1,4 +1,4 @@
-// src/api/http.ts
+
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5179";
 
 function buildUrl(path: string, q?: Record<string, any>) {
@@ -13,7 +13,6 @@ function buildUrl(path: string, q?: Record<string, any>) {
 
 async function handle(res: Response) {
   if (res.status === 404) {
-    // chuẩn hóa 404 thành cấu trúc ok/data để UI không crash
     return { ok: true, data: [] };
   }
   if (!res.ok) {

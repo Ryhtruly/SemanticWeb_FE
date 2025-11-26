@@ -1,4 +1,3 @@
-// src/api/stations.ts
 import http from "./http";
 
 const base = "/stations";

@@ -57,7 +57,7 @@ export type PassengerTicket = {
   id: string;
   fare?: string;
   amount?: number;
-  date?: string;     // YYYY-MM-DD
-  method?: string;   // "cash" | "bank card" | "e-ticket"
+  date?: string;    
+  method?: string;  
 };
 

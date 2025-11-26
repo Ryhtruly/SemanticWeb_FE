@@ -1,4 +1,3 @@
-// src/api/trips.ts
 import http from "./http";
 
 const base = "/trips";

@@ -1,4 +1,3 @@
-// src/api/fareRules.ts
 import http from "./http";
 
 const base = "/fare-rules";

@@ -1,4 +1,3 @@
-// src/api/lines.ts
 import http from "./http";
 
 const base = "/lines";
